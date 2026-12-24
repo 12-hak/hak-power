@@ -78,6 +78,24 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hak/lanstats")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        try {
+                            StatsFeedService.start(this)
+                            result.success(null)
+                        } catch (e: Exception) {
+                            result.error("fgs", e.message, null)
+                        }
+                    }
+                    "stop" -> {
+                        StatsFeedService.stop(this)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hak/widget")
             .setMethodCallHandler { call, result ->
                 if (call.method == "save") {

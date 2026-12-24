@@ -4,6 +4,7 @@ import '../hak_version.dart';
 import '../modules/common/utils/fridge_tool.dart';
 import '../modules/common/utils/hak_sound.dart';
 import '../modules/common/utils/juntek_tool.dart';
+import '../modules/common/utils/lan_stats.dart';
 import 'ColorScreenPower/outdoor_module/view_models/outdoor_power_view_model.dart';
 import 'Widget/fridge_pick.dart';
 import 'Widget/juntek_pick.dart';
@@ -146,6 +147,32 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                   ),
                 ],
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          AnimatedBuilder(
+            animation: LanStatsFeed.instance,
+            builder: (context, _) {
+              final feed = LanStatsFeed.instance;
+              String sub;
+              if (!feed.enabled) {
+                sub = 'Off. Lets devices on the same Wi-Fi or hotspot read pack, fridge and Juntek values.';
+              } else if (feed.error != null) {
+                sub = feed.error!;
+              } else if (!feed.running) {
+                sub = 'Starting…';
+              } else if (feed.endpoint == null) {
+                sub = 'Waiting for Wi-Fi / hotspot…';
+              } else {
+                sub = 'Serving at ${feed.endpoint}  ·  /stats.json';
+              }
+              return SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Share stats on local Wi-Fi'),
+                subtitle: Text(sub),
+                value: feed.enabled,
+                onChanged: busy ? null : (v) => _run(() => feed.setEnabled(v)),
               );
             },
           ),
