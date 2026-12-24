@@ -17,6 +17,22 @@ class _JuntekPickDialogState extends State<JuntekPickDialog> {
   StreamSubscription<JuntekLive>? _liveSub;
   String? err;
   bool linking = false;
+  bool _closing = false;
+
+  /// Close only this dialog, and only once.
+  ///
+  /// The meter keeps streaming readings after it goes live, so this listener can
+  /// fire again while the dialog is still animating closed. A plain
+  /// Navigator.pop() in that window pops the route *underneath* (Settings, then
+  /// the dash), which leaves an empty navigator: a black, unresponsive screen.
+  void _closeOnLive() {
+    if (_closing || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    _closing = true;
+    final nav = Navigator.of(context);
+    if (nav.canPop()) nav.pop(true);
+  }
 
   @override
   void initState() {
@@ -26,7 +42,7 @@ class _JuntekPickDialogState extends State<JuntekPickDialog> {
     });
     _liveSub = JuntekTool.instance.stream.listen((live) {
       if (!mounted) return;
-      if (live.status == 'live') Navigator.of(context).pop(true);
+      if (live.status == 'live') _closeOnLive();
       if (live.error != null) setState(() => err = live.error);
     });
     unawaited(JuntekTool.instance.startScan().catchError((e) {
@@ -38,7 +54,7 @@ class _JuntekPickDialogState extends State<JuntekPickDialog> {
   void dispose() {
     _sub?.cancel();
     _liveSub?.cancel();
-    unawaited(JuntekTool.instance.stopScan());
+    unawaited(JuntekTool.instance.stopScan().catchError((_) {}));
     super.dispose();
   }
 
