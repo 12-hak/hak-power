@@ -51,6 +51,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Brass Monkey disconnect alarm" />
         </service>
+        <service
+            android:name=".StatsFeedService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="LAN stats sharing while app is in background" />
+        </service>
         <receiver
             android:name=".FridgeWatchReceiver"
             android:exported="false">

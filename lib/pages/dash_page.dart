@@ -8,6 +8,8 @@ import '../modules/common/utils/fridge_tool.dart';
 import '../modules/common/utils/hak_sound.dart';
 import '../modules/common/utils/home_widgets.dart';
 import '../modules/common/utils/juntek_tool.dart';
+import '../modules/common/utils/lan_stats.dart';
+import '../hak_version.dart';
 import '../modules/common/utils/pack_history.dart';
 import 'ColorScreenPower/outdoor_module/view_models/outdoor_power_view_model.dart';
 import 'Widget/base_device_home.dart';
@@ -105,6 +107,7 @@ class _DashPageState extends State<DashPage> {
       unawaited(juntek.connectId(juntek.savedId!).catchError((_) {}));
     }
     unawaited(_pushWidgets());
+    unawaited(LanStatsFeed.instance.load(appVersion: hakVersion).catchError((_) {}));
   }
 
   Future<void> _pushWidgets() {
