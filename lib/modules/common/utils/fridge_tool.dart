@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,6 +69,13 @@ class FridgeTool {
   final _hitsCtrl = StreamController<List<FridgeHit>>.broadcast();
   Stream<FridgeLive> get stream => _ctrl.stream;
   Stream<List<FridgeHit>> get hitsStream => _hitsCtrl.stream;
+
+  /// Test-only: pretend the fridge list / live state changed, without BLE hardware.
+  @visibleForTesting
+  void debugEmitHits(List<FridgeHit> list) => _hitsCtrl.add(list);
+
+  @visibleForTesting
+  void debugEmitLive(FridgeLive next) => _emit(next);
 
   void _emit(FridgeLive next) {
     live = next;
