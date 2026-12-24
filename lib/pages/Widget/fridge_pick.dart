@@ -18,6 +18,23 @@ class _FridgePickDialogState extends State<FridgePickDialog> {
   StreamSubscription<FridgeLive>? _liveSub;
   String? err;
   bool linking = false;
+  bool _closing = false;
+
+  /// Close only this dialog, and only once.
+  ///
+  /// The fridge keeps sending status after it goes live (bind reply, query
+  /// replies, the 2 s poll), so this listener can fire again while the dialog is
+  /// still animating closed. A plain Navigator.pop() in that window pops the
+  /// route *underneath* (Settings, then the dash), which leaves an empty
+  /// navigator: a black, unresponsive screen. Same fix as the Juntek picker.
+  void _closeOnLive() {
+    if (_closing || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    _closing = true;
+    final nav = Navigator.of(context);
+    if (nav.canPop()) nav.pop(true);
+  }
 
   @override
   void initState() {
@@ -27,7 +44,7 @@ class _FridgePickDialogState extends State<FridgePickDialog> {
     });
     _liveSub = FridgeTool.instance.stream.listen((live) {
       if (!mounted) return;
-      if (live.status == 'live') Navigator.of(context).pop(true);
+      if (live.status == 'live') _closeOnLive();
       if (live.error != null) setState(() => err = live.error);
     });
     unawaited(FridgeTool.instance.startScan().catchError((e) {
@@ -39,7 +56,7 @@ class _FridgePickDialogState extends State<FridgePickDialog> {
   void dispose() {
     _sub?.cancel();
     _liveSub?.cancel();
-    unawaited(FridgeTool.instance.stopScan());
+    unawaited(FridgeTool.instance.stopScan().catchError((_) {}));
     super.dispose();
   }
 
