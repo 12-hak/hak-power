@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -214,6 +215,13 @@ class JuntekTool {
   final _hitsCtrl = StreamController<List<JuntekHit>>.broadcast();
   Stream<JuntekLive> get stream => _ctrl.stream;
   Stream<List<JuntekHit>> get hitsStream => _hitsCtrl.stream;
+
+  /// Test-only: pretend the meter list / live state changed, without BLE hardware.
+  @visibleForTesting
+  void debugEmitHits(List<JuntekHit> list) => _hitsCtrl.add(list);
+
+  @visibleForTesting
+  void debugEmitLive(JuntekLive next) => _emit(next);
 
   void _emit(JuntekLive next) {
     if (_capAh != null && next.capacityAh == null) {

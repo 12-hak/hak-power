@@ -1,2 +1,2 @@
-const hakVersion = '0.1.6';
-const hakBuild = 16;
+const hakVersion = '0.1.8';
+const hakBuild = 18;
