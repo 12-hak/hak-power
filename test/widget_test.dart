@@ -55,6 +55,34 @@ void main() {
     expect(parseJuntekAscii(':r50=1,123,1198,1090,7421,2749,437,298,113,0,0,0,69,')?.charging, isFalse);
   });
 
+  test('juntek r50 temperature parsing', () {
+    final live1 = parseJuntekAscii(':r50=1,123,1198,1090,7421,2749,437,298,113,0,0,1,69,');
+    expect(live1?.tempC, 13);
+
+    final live2 = parseJuntekAscii(':r50=2,215,2056,200,5408,4592,9437,14353,134,4112,0,0,162,30682,');
+    expect(live2?.tempC, 34);
+
+    final live3 = parseJuntekAscii(':r50=1,220,5366,5410,416983,289634,1427701,88851,128,0,0,1,3,4277,');
+    expect(live3?.tempC, 28);
+
+    final liveNegative = parseJuntekAscii(':r50=1,100,1200,100,5000,1000,1000,1000,80,0,0,0,10,');
+    expect(liveNegative?.tempC, -20);
+
+    final liveNoTemp = parseJuntekAscii(':r50=1,123,1198,1090,7421,');
+    expect(liveNoTemp?.tempC, isNull);
+  });
+
+  test('JuntekLive copyWith preserves tempC', () {
+    final live = JuntekLive(volts: 12.5, tempC: 25);
+    final copied = live.copyWith(amps: 5.0);
+    expect(copied.volts, 12.5);
+    expect(copied.tempC, 25);
+    expect(copied.amps, 5.0);
+
+    final overwritten = live.copyWith(tempC: 30);
+    expect(overwritten.tempC, 30);
+  });
+
   test('watt meter scale snaps', () {
     expect(wattScaleFor(30), 50);
     expect(wattScaleFor(70), 100);

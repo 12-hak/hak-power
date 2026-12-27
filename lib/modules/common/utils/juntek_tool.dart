@@ -80,6 +80,7 @@ class JuntekLive {
     this.ahRemain,
     this.capacityAh,
     this.minutesLeft,
+    this.tempC,
     this.charging,
     this.status = 'idle',
     this.error,
@@ -91,6 +92,7 @@ class JuntekLive {
   final double? ahRemain;
   final double? capacityAh;
   final int? minutesLeft;
+  final int? tempC;
   final bool? charging;
   final String status;
   final String? error;
@@ -109,6 +111,7 @@ class JuntekLive {
     double? ahRemain,
     double? capacityAh,
     int? minutesLeft,
+    int? tempC,
     bool? charging,
     String? status,
     String? error,
@@ -120,6 +123,7 @@ class JuntekLive {
       ahRemain: ahRemain ?? this.ahRemain,
       capacityAh: capacityAh ?? this.capacityAh,
       minutesLeft: minutesLeft ?? this.minutesLeft,
+      tempC: tempC ?? this.tempC,
       charging: charging ?? this.charging,
       status: status ?? this.status,
       error: error,
@@ -167,6 +171,8 @@ JuntekLive? parseJuntekAscii(String raw) {
   final v = nums[2]!;
   final a = nums[3]!;
   final ah = nums[4]!;
+  int? tempC;
+  if (nums.length > 8) tempC = nums[8]! - 100;
   bool? charging;
   if (nums.length > 11) charging = nums[11] == 1;
   return JuntekLive(
@@ -175,6 +181,7 @@ JuntekLive? parseJuntekAscii(String raw) {
     amps: a / 100,
     watts: (v / 100) * (a / 100),
     ahRemain: ah / 1000,
+    tempC: tempC,
     charging: charging,
   );
 }
@@ -522,6 +529,7 @@ class JuntekTool {
         amps: ascii.amps,
         watts: ascii.watts,
         ahRemain: ascii.ahRemain,
+        tempC: ascii.tempC,
         charging: ascii.charging,
       );
     }
