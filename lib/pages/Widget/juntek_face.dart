@@ -50,6 +50,7 @@ class JuntekFace extends StatelessWidget {
                     _kv('A', live.amps?.toStringAsFixed(2) ?? '—'),
                     _kv('W', live.watts?.toStringAsFixed(0) ?? '—'),
                     _kv('%', live.soc?.toStringAsFixed(0) ?? '—'),
+                    _kv('°C', live.tempC?.toString() ?? '—'),
                   ],
                 ),
                 const SizedBox(height: 6),

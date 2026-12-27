@@ -80,6 +80,7 @@ class JuntekLive {
     this.ahRemain,
     this.capacityAh,
     this.minutesLeft,
+    this.tempC,
     this.charging,
     this.status = 'idle',
     this.error,
@@ -91,6 +92,7 @@ class JuntekLive {
   final double? ahRemain;
   final double? capacityAh;
   final int? minutesLeft;
+  final int? tempC;
   final bool? charging;
   final String status;
   final String? error;
@@ -109,6 +111,7 @@ class JuntekLive {
     double? ahRemain,
     double? capacityAh,
     int? minutesLeft,
+    int? tempC,
     bool? charging,
     String? status,
     String? error,
@@ -120,6 +123,7 @@ class JuntekLive {
       ahRemain: ahRemain ?? this.ahRemain,
       capacityAh: capacityAh ?? this.capacityAh,
       minutesLeft: minutesLeft ?? this.minutesLeft,
+      tempC: tempC ?? this.tempC,
       charging: charging ?? this.charging,
       status: status ?? this.status,
       error: error,
@@ -167,6 +171,12 @@ JuntekLive? parseJuntekAscii(String raw) {
   final v = nums[2]!;
   final a = nums[3]!;
   final ah = nums[4]!;
+  int? tempC;
+  if (nums.length > 8) {
+    final raw = nums[8]!;
+    final t = raw - 100;
+    if (t >= -40 && t <= 125) tempC = t;
+  }
   bool? charging;
   if (nums.length > 11) charging = nums[11] == 1;
   return JuntekLive(
@@ -175,6 +185,7 @@ JuntekLive? parseJuntekAscii(String raw) {
     amps: a / 100,
     watts: (v / 100) * (a / 100),
     ahRemain: ah / 1000,
+    tempC: tempC,
     charging: charging,
   );
 }
@@ -206,6 +217,7 @@ class JuntekTool {
   double? _capAh;
   bool get wantsLink => !_manual && savedId != null;
   Uint8List _buf = Uint8List(0);
+  String _asciiBuf = '';
   JuntekLive live = JuntekLive();
   DateTime? lastRx;
   final _seen = <String, BluetoothDevice>{};
@@ -222,6 +234,16 @@ class JuntekTool {
 
   @visibleForTesting
   void debugEmitLive(JuntekLive next) => _emit(next);
+
+  @visibleForTesting
+  void debugReceive(List<int> data) => _onRx(data);
+
+  @visibleForTesting
+  void debugClearBuffers() {
+    _buf = Uint8List(0);
+    _asciiBuf = '';
+    live = JuntekLive();
+  }
 
   void _emit(JuntekLive next) {
     if (_capAh != null && next.capacityAh == null) {
@@ -345,6 +367,8 @@ class JuntekTool {
     if (_busy) return;
     _busy = true;
     lastRx = null;
+    _buf = Uint8List(0);
+    _asciiBuf = '';
     await stopScan();
     await Future<void>.delayed(const Duration(milliseconds: 400));
     BleRadio.instance.hush(const Duration(seconds: 15));
@@ -467,6 +491,8 @@ class JuntekTool {
     _txs.clear();
     lastRx = null;
     savedId = null;
+    _buf = Uint8List(0);
+    _asciiBuf = '';
     final p = await SharedPreferences.getInstance();
     await p.remove('hak-juntek-id');
     _emit(JuntekLive());
@@ -522,6 +548,7 @@ class JuntekTool {
         amps: ascii.amps,
         watts: ascii.watts,
         ahRemain: ascii.ahRemain,
+        tempC: ascii.tempC,
         charging: ascii.charging,
       );
     }
@@ -531,7 +558,24 @@ class JuntekTool {
       next = next.copyWith(capacityAh: r51);
       unawaited(_saveCap(r51));
     }
+    if (ascii?.tempC == null) {
+      final buffered = _parseBufferedAscii(text);
+      if (buffered != null && buffered.tempC != null) {
+        got = true;
+        next = next.copyWith(tempC: buffered.tempC);
+      }
+    }
     if (!got) return;
     _emit(next.copyWith(status: 'live', error: null));
+  }
+
+  JuntekLive? _parseBufferedAscii(String text) {
+    _asciiBuf += text;
+    if (_asciiBuf.length > 512) _asciiBuf = _asciiBuf.substring(_asciiBuf.length - 256);
+    final match = RegExp(r':r50=[^\n]*\n', caseSensitive: false).firstMatch(_asciiBuf);
+    if (match == null) return null;
+    final line = match.group(0)!;
+    _asciiBuf = _asciiBuf.substring(match.end);
+    return parseJuntekAscii(line);
   }
 }
