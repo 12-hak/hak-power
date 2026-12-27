@@ -97,6 +97,163 @@ void main() {
     expect(edgeHigh?.tempC, 125);
   });
 
+  test('juntek receive path: complete message in one notification', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final msg = ':r50=1,123,1198,1090,7421,2749,437,298,134,0,0,1,69,\r\n';
+    tool.debugReceive(msg.codeUnits);
+
+    expect(tool.live.volts, closeTo(11.98, 0.01));
+    expect(tool.live.amps, closeTo(10.90, 0.01));
+    expect(tool.live.ahRemain, closeTo(7.421, 0.001));
+    expect(tool.live.tempC, 34);
+    expect(tool.live.charging, isTrue);
+  });
+
+  test('juntek receive path: message without trailing newline', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final msg = ':r50=1,123,1198,1090,7421,2749,437,298,134,0,0,1,69,';
+    tool.debugReceive(msg.codeUnits);
+
+    expect(tool.live.volts, closeTo(11.98, 0.01));
+    expect(tool.live.amps, closeTo(10.90, 0.01));
+    expect(tool.live.tempC, 34);
+  });
+
+  test('juntek receive path: split after comma before temperature field', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final part1 = ':r50=1,123,1198,1090,7421,2749,437,298,';
+    final part2 = '134,0,0,1,69,\r\n';
+
+    tool.debugReceive(part1.codeUnits);
+    expect(tool.live.volts, closeTo(11.98, 0.01));
+    expect(tool.live.tempC, isNull);
+
+    tool.debugReceive(part2.codeUnits);
+    expect(tool.live.tempC, 34);
+  });
+
+  test('juntek receive path: split in middle of temperature value', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final part1 = ':r50=1,123,1198,1090,7421,2749,437,298,13';
+    final part2 = '4,0,0,1,69,\r\n';
+
+    tool.debugReceive(part1.codeUnits);
+    expect(tool.live.volts, closeTo(11.98, 0.01));
+    expect(tool.live.tempC, isNull);
+
+    tool.debugReceive(part2.codeUnits);
+    expect(tool.live.tempC, 34);
+  });
+
+  test('juntek receive path: split at every position gets temperature', () {
+    final tool = JuntekTool.instance;
+    final msg = ':r50=1,123,1198,1090,7421,2749,437,298,134,0,0,1,69,\r\n';
+
+    for (var splitPos = 5; splitPos < msg.length - 1; splitPos++) {
+      tool.debugClearBuffers();
+
+      final part1 = msg.substring(0, splitPos);
+      final part2 = msg.substring(splitPos);
+
+      tool.debugReceive(part1.codeUnits);
+      tool.debugReceive(part2.codeUnits);
+
+      expect(tool.live.tempC, 34,
+          reason: 'split at position $splitPos should have temperature');
+    }
+  });
+
+  test('juntek receive path: split at comma positions preserves basic readings', () {
+    final tool = JuntekTool.instance;
+    final msg = ':r50=1,123,1198,1090,7421,2749,437,298,134,0,0,1,69,\r\n';
+    final commaPositions = <int>[];
+    for (var i = 0; i < msg.length; i++) {
+      if (msg[i] == ',') commaPositions.add(i + 1);
+    }
+
+    for (final splitPos in commaPositions.skip(4)) {
+      tool.debugClearBuffers();
+
+      final part1 = msg.substring(0, splitPos);
+      final part2 = msg.substring(splitPos);
+
+      tool.debugReceive(part1.codeUnits);
+      tool.debugReceive(part2.codeUnits);
+
+      expect(tool.live.volts, closeTo(11.98, 0.01),
+          reason: 'split after comma at $splitPos should have voltage');
+      expect(tool.live.amps, closeTo(10.90, 0.01),
+          reason: 'split after comma at $splitPos should have amps');
+    }
+  });
+
+  test('juntek receive path: mixed binary and ASCII data', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final binary = [0xbb, 0x12, 0x02, 0xc0, 0x84, 0x14, 0xd8, 0x67, 0xee];
+    final ascii = ':r50=1,123,1198,1090,7421,2749,437,298,134,0,0,1,69,\r\n';
+    final combined = [...binary, ...ascii.codeUnits];
+
+    tool.debugReceive(combined);
+
+    expect(tool.live.volts, closeTo(11.98, 0.01));
+    expect(tool.live.tempC, 34);
+  });
+
+  test('juntek receive path: ASCII followed by binary in same notification', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final ascii = ':r50=1,123,1198,1090,7421,2749,437,298,134,0,0,1,69,\r\n';
+    final binary = [0xbb, 0x12, 0x02, 0xc0, 0x84, 0x14, 0xd8, 0xee];
+    final combined = [...ascii.codeUnits, ...binary];
+
+    tool.debugReceive(combined);
+
+    expect(tool.live.tempC, 34);
+  });
+
+  test('juntek receive path: multiple messages across notifications', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final msg1 = ':r50=1,100,1000,500,5000,1000,1000,1000,120,0,0,0,10,\r\n';
+    final msg2 = ':r50=1,100,1200,600,6000,1000,1000,1000,135,0,0,1,20,\r\n';
+
+    tool.debugReceive(msg1.codeUnits);
+    expect(tool.live.volts, closeTo(10.00, 0.01));
+    expect(tool.live.tempC, 20);
+
+    tool.debugReceive(msg2.codeUnits);
+    expect(tool.live.volts, closeTo(12.00, 0.01));
+    expect(tool.live.tempC, 35);
+  });
+
+  test('juntek receive path: clear buffers on reconnect simulation', () {
+    final tool = JuntekTool.instance;
+    tool.debugClearBuffers();
+
+    final partial = ':r50=1,123,1198,1090,7421,';
+    tool.debugReceive(partial.codeUnits);
+
+    tool.debugClearBuffers();
+
+    final complete = ':r50=1,100,1300,700,8000,1000,1000,1000,140,0,0,1,30,\r\n';
+    tool.debugReceive(complete.codeUnits);
+
+    expect(tool.live.volts, closeTo(13.00, 0.01));
+    expect(tool.live.tempC, 40);
+  });
+
   test('watt meter scale snaps', () {
     expect(wattScaleFor(30), 50);
     expect(wattScaleFor(70), 100);
