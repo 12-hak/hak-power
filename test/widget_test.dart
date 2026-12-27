@@ -83,6 +83,20 @@ void main() {
     expect(overwritten.tempC, 30);
   });
 
+  test('juntek temperature out of range treated as unavailable', () {
+    final tooLow = parseJuntekAscii(':r50=1,100,1200,100,5000,1000,1000,1000,50,0,0,0,10,');
+    expect(tooLow?.tempC, isNull);
+
+    final tooHigh = parseJuntekAscii(':r50=1,100,1200,100,5000,1000,1000,1000,230,0,0,0,10,');
+    expect(tooHigh?.tempC, isNull);
+
+    final edgeLow = parseJuntekAscii(':r50=1,100,1200,100,5000,1000,1000,1000,60,0,0,0,10,');
+    expect(edgeLow?.tempC, -40);
+
+    final edgeHigh = parseJuntekAscii(':r50=1,100,1200,100,5000,1000,1000,1000,225,0,0,0,10,');
+    expect(edgeHigh?.tempC, 125);
+  });
+
   test('watt meter scale snaps', () {
     expect(wattScaleFor(30), 50);
     expect(wattScaleFor(70), 100);

@@ -172,7 +172,11 @@ JuntekLive? parseJuntekAscii(String raw) {
   final a = nums[3]!;
   final ah = nums[4]!;
   int? tempC;
-  if (nums.length > 8) tempC = nums[8]! - 100;
+  if (nums.length > 8) {
+    final raw = nums[8]!;
+    final t = raw - 100;
+    if (t >= -40 && t <= 125) tempC = t;
+  }
   bool? charging;
   if (nums.length > 11) charging = nums[11] == 1;
   return JuntekLive(
@@ -213,6 +217,7 @@ class JuntekTool {
   double? _capAh;
   bool get wantsLink => !_manual && savedId != null;
   Uint8List _buf = Uint8List(0);
+  String _asciiBuf = '';
   JuntekLive live = JuntekLive();
   DateTime? lastRx;
   final _seen = <String, BluetoothDevice>{};
@@ -474,6 +479,8 @@ class JuntekTool {
     _txs.clear();
     lastRx = null;
     savedId = null;
+    _buf = Uint8List(0);
+    _asciiBuf = '';
     final p = await SharedPreferences.getInstance();
     await p.remove('hak-juntek-id');
     _emit(JuntekLive());
@@ -520,26 +527,42 @@ class JuntekTool {
       if (map.containsKey(0xd6)) next = next.copyWith(minutesLeft: map[0xd6]);
       if (map.containsKey(0xd1)) next = next.copyWith(charging: map[0xd1] == 1);
     }
-    final text = utf8.decode(data, allowMalformed: true);
-    final ascii = parseJuntekAscii(text);
-    if (ascii != null) {
-      got = true;
-      next = next.copyWith(
-        volts: ascii.volts,
-        amps: ascii.amps,
-        watts: ascii.watts,
-        ahRemain: ascii.ahRemain,
-        tempC: ascii.tempC,
-        charging: ascii.charging,
-      );
-    }
-    final r51 = parseJuntekR51Cap(text);
-    if (r51 != null) {
-      got = true;
-      next = next.copyWith(capacityAh: r51);
-      unawaited(_saveCap(r51));
+    _asciiBuf += utf8.decode(data, allowMalformed: true);
+    if (_asciiBuf.length > 512) _asciiBuf = _asciiBuf.substring(_asciiBuf.length - 256);
+    final lines = _extractAsciiLines();
+    for (final line in lines) {
+      final ascii = parseJuntekAscii(line);
+      if (ascii != null) {
+        got = true;
+        next = next.copyWith(
+          volts: ascii.volts,
+          amps: ascii.amps,
+          watts: ascii.watts,
+          ahRemain: ascii.ahRemain,
+          tempC: ascii.tempC,
+          charging: ascii.charging,
+        );
+      }
+      final r51 = parseJuntekR51Cap(line);
+      if (r51 != null) {
+        got = true;
+        next = next.copyWith(capacityAh: r51);
+        unawaited(_saveCap(r51));
+      }
     }
     if (!got) return;
     _emit(next.copyWith(status: 'live', error: null));
+  }
+
+  List<String> _extractAsciiLines() {
+    final lines = <String>[];
+    final pattern = RegExp(r':[rR]\d+=[\d,\s]+,(?=\s|$|:)');
+    var match = pattern.firstMatch(_asciiBuf);
+    while (match != null) {
+      lines.add(match.group(0)!);
+      _asciiBuf = _asciiBuf.substring(match.end);
+      match = pattern.firstMatch(_asciiBuf);
+    }
+    return lines;
   }
 }
